@@ -37,8 +37,10 @@ def get_model():
         dtype = torch.float32
         model = LightOnOcrForConditionalGeneration.from_pretrained(
             "lightonai/LightOnOCR-2-1B-bbox",
-            torch_dtype=dtype
-        ).to(device)
+            torch_dtype=dtype,
+            attn_implementation="eager",  # CPU-optimized attention
+            trust_remote_code=True,
+        ).to(device).eval()  # Set to eval mode
         processor = LightOnOcrProcessor.from_pretrained("lightonai/LightOnOCR-2-1B-bbox")
     return model, processor
 
@@ -112,9 +114,13 @@ async def process_image(image: Image.Image, max_tokens: int) -> OCRResponse:
         for k, v in inputs.items()
     }
 
-    # Generate
+    # Generate with optimizations
     with torch.no_grad():
-        output_ids = model.generate(**inputs, max_new_tokens=max_tokens)
+        output_ids = model.generate(
+            **inputs,
+            max_new_tokens=max_tokens,
+            use_cache=True,  # KV cache for faster generation
+        )
 
     # Decode output
     input_len = inputs["input_ids"].shape[1]
