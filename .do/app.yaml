@@ -1,0 +1,22 @@
+name: lightonocr-api
+services:
+  - name: api
+    dockerfile_path: Dockerfile
+    github:
+      repo: YOUR_GITHUB_USERNAME/lightonocr-api
+      branch: main
+      deploy_on_push: true
+    instance_size_slug: professional-l
+    instance_count: 1
+    http_port: 8080
+    envs:
+      - key: API_KEY
+        scope: RUN_TIME
+        type: SECRET
+    health_check:
+      http_path: /health
+      initial_delay_seconds: 300
+      period_seconds: 30
+      timeout_seconds: 10
+      success_threshold: 1
+      failure_threshold: 3
