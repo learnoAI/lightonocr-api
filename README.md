@@ -1,52 +1,66 @@
 # LightOnOCR-2 BBox API
 
-FastAPI service for LightOnOCR-2-1B-bbox model deployment on DigitalOcean App Platform.
+FastAPI service for LightOnOCR-2-1B-bbox model deployment on DigitalOcean Droplet.
 
-## Local Development
+## Deploy to DigitalOcean Droplet
 
+### 1. Create Droplet
+- Image: Ubuntu 24.04 LTS
+- Size: **8 GB RAM minimum** (recommend 16 GB for better performance)
+- Add your SSH key
+
+### 2. SSH into Droplet and Run Setup
 ```bash
-# Set API key
-export API_KEY="your-secret-api-key"
+ssh root@YOUR_DROPLET_IP
 
-# Install dependencies
-pip install -r requirements.txt
+# Clone and run setup
+git clone https://github.com/learnoAI/lightonocr-api.git /opt/lightonocr-api
+cd /opt/lightonocr-api
+chmod +x deploy/setup.sh
+./deploy/setup.sh
+```
 
-# Run server
-python main.py
+### 3. Configure API Key
+```bash
+sudo nano /etc/systemd/system/lightonocr.service
+# Change API_KEY=changeme to your secret key
+sudo systemctl daemon-reload
+sudo systemctl start lightonocr
+```
+
+### 4. (Optional) Add Nginx for HTTPS
+```bash
+apt install -y nginx certbot python3-certbot-nginx
+cp deploy/nginx.conf /etc/nginx/sites-available/lightonocr
+ln -s /etc/nginx/sites-available/lightonocr /etc/nginx/sites-enabled/
+rm /etc/nginx/sites-enabled/default
+nginx -t && systemctl restart nginx
+
+# Add SSL (replace with your domain)
+certbot --nginx -d your-domain.com
 ```
 
 ## API Usage
 
 ### Health Check
 ```bash
-curl http://localhost:8080/health
-```
-
-### OCR from Base64 Image
-```bash
-curl -X POST http://localhost:8080/ocr \
-  -H "X-API-Key: your-secret-api-key" \
-  -H "Content-Type: application/json" \
-  -d '{"image_base64": "<base64-encoded-image>"}'
+curl http://YOUR_DROPLET_IP:8080/health
 ```
 
 ### OCR from File Upload
 ```bash
-curl -X POST http://localhost:8080/ocr/upload \
+curl -X POST http://YOUR_DROPLET_IP:8080/ocr/upload \
   -H "X-API-Key: your-secret-api-key" \
   -F "file=@document.png"
 ```
 
-## Deploy to DigitalOcean App Platform
-
-1. Push this repo to GitHub
-2. Go to DigitalOcean App Platform
-3. Create new app from your GitHub repo
-4. Set environment variable `API_KEY` as a secret
-5. Use `professional-l` instance size (8 GB RAM minimum for the model)
-6. Deploy
-
-The app spec in `.do/app.yaml` will be auto-detected.
+### OCR from Base64 Image
+```bash
+curl -X POST http://YOUR_DROPLET_IP:8080/ocr \
+  -H "X-API-Key: your-secret-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"image_base64": "<base64-encoded-image>"}'
+```
 
 ## Response Format
 
@@ -58,3 +72,24 @@ The app spec in `.do/app.yaml` will be auto-detected.
 ```
 
 Bounding box coordinates are normalized to [0, 1000].
+
+## Management Commands
+
+```bash
+# Check status
+sudo systemctl status lightonocr
+
+# View logs
+sudo journalctl -u lightonocr -f
+
+# Restart
+sudo systemctl restart lightonocr
+```
+
+## Local Development
+
+```bash
+export API_KEY="your-secret-api-key"
+pip install -r requirements.txt
+python main.py
+```
